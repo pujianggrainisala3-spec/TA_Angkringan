@@ -1,3 +1,4 @@
+# db_utils.py
 import mysql.connector
 from mysql.connector import Error
 import datetime
@@ -54,7 +55,7 @@ def delete_produk(id_produk):
     conn.commit()
     conn.close()
 
-def save_transaksi(id_karyawan, keranjang, total_harga, jenis_transaksi="Cash"):
+def save_transaksi(id_karyawan, keranjang, total_harga, jenis_transaksi="Cash", va=None):
     conn = get_connection()
     cursor = conn.cursor()
     try:
@@ -63,7 +64,7 @@ def save_transaksi(id_karyawan, keranjang, total_harga, jenis_transaksi="Cash"):
         id_transaksi = f"TRX{timestamp_id}"
 
         tanggal = datetime.date.today()
-        waktu = datetime.datetime.now().strftime('%H:%M:%S')
+        waktu = datetime.datetime.now()  # Perbaikan format waktu
 
         # 1. Insert to tb_metode_pembayaran
         cursor.execute("INSERT INTO tb_metode_pembayaran (id_transaksi, jenis_transaksi) VALUES (%s, %s)", (id_transaksi, jenis_transaksi))

@@ -1,3 +1,4 @@
+# database_gui.py
 import mysql.connector
 from mysql.connector import Error
 

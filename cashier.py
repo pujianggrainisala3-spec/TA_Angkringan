@@ -1,3 +1,4 @@
+# cashier.py
 import database
 import time
 import random
@@ -74,6 +75,15 @@ def process_transaction(connection, id_karyawan):
         selected_product['stok'] -= jumlah
         print(f"Ditambahkan: {selected_product['nama_produk']} x{jumlah} = {subtotal}")
 
+    # Display cart
+    print("\n--- KERANJANG BELANJA ---")
+    print(f"{'Nama':<20} {'Jumlah':<5} {'Harga':<10} {'Subtotal':<10}")
+    print("-" * 50)
+    for item in cart:
+        print(f"{item['nama_produk']:<20} {item['jumlah']:<5} {item['harga']:<10} {item['subtotal']:<10}")
+    print("-" * 50)
+    print(f"{'Total:':<35} {total_harga:<10}")
+
     # Payment
     print(f"\nTotal Pembayaran: Rp {total_harga}")
     print("Metode Pembayaran:")
@@ -101,20 +111,21 @@ def process_transaction(connection, id_karyawan):
         # Cashless
         print("\n--- SCAN QRIS ---")
         print("[ QR CODE DISPLAYED HERE ]")
+        va = input("Masukkan Virtual Account: ")
         time.sleep(2) # Simulation
         
         # Random success simulation or user confirm
         confirm = input("Simulasi: Transaksi Berhasil? (y/n): ")
         if confirm.lower() == 'y':
             print("Notifikasi: Pembayaran Diterima.")
-            save_transaction(connection, id_karyawan, total_harga, cart, "Cashless")
+            save_transaction(connection, id_karyawan, total_harga, cart, "Cashless", va)
         else:
             print("Pembayaran Gagal.")
             return
     else:
         print("Metode tidak valid. Transaksi dibatalkan.")
 
-def save_transaction(connection, id_karyawan, total_harga, cart, jenis_transaksi):
+def save_transaction(connection, id_karyawan, total_harga, cart, jenis_transaksi, va=None):
     # Generate ID Transaksi
     timestamp_id = datetime.now().strftime("%Y%m%d%H%M%S")
     id_transaksi = f"TRX{timestamp_id}"

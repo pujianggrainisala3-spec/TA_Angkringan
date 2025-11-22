@@ -1,3 +1,4 @@
+# test_gui.py
 import unittest
 from unittest.mock import MagicMock, patch
 import tkinter as tk

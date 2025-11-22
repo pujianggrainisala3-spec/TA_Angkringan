@@ -1,3 +1,4 @@
+# auth.py
 import db_utils
 
 def authenticate_user(username, password, connection=None):

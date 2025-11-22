@@ -1,3 +1,4 @@
+# main.py
 import database
 import auth
 import admin

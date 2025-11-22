@@ -1,3 +1,4 @@
+# admin.py
 import database
 
 def admin_menu(connection):
@@ -36,9 +37,27 @@ def view_products(connection):
     else:
         print("Belum ada produk.")
 
+def generate_product_id(connection):
+    """Generate ID produk otomatis dengan format PXXX"""
+    try:
+        products = database.fetch_query(connection, "SELECT id_produk FROM tb_produk ORDER BY id_produk DESC LIMIT 1")
+        if not products:
+            return "P001"
+        
+        # Ambil ID produk terakhir
+        last_id = products[0]['id_produk']
+        # Ekstrak angka dari ID
+        num = int(last_id[1:]) + 1
+        return f"P{num:03d}"
+    except:
+        return "P001"
+
 def add_product(connection):
     print("\n--- TAMBAH MENU ---")
-    id_produk = input("ID Produk: ")
+    # Generate ID otomatis
+    id_produk = generate_product_id(connection)
+    print(f"ID Produk: {id_produk} (otomatis)")
+    
     nama_produk = input("Nama Produk: ")
     kategori = input("Kategori: ")
     try:
@@ -69,13 +88,17 @@ def update_product(connection):
 
     print("Kosongkan jika tidak ingin mengubah.")
     nama_baru = input(f"Nama Baru ({existing[0]['nama_produk']}): ")
+    kategori_baru = input(f"Kategori Baru ({existing[0]['kategori_produk']}): ")
     harga_baru_str = input(f"Harga Baru ({existing[0]['harga']}): ")
+    stok_baru_str = input(f"Stok Baru ({existing[0]['stok']}): ")
     
     nama_final = nama_baru if nama_baru else existing[0]['nama_produk']
+    kategori_final = kategori_baru if kategori_baru else existing[0]['kategori_produk']
     harga_final = int(harga_baru_str) if harga_baru_str else existing[0]['harga']
+    stok_final = int(stok_baru_str) if stok_baru_str else existing[0]['stok']
 
-    query = "UPDATE tb_produk SET nama_produk = %s, harga = %s WHERE id_produk = %s"
-    params = (nama_final, harga_final, id_produk)
+    query = "UPDATE tb_produk SET nama_produk = %s, kategori_produk = %s, harga = %s, stok = %s WHERE id_produk = %s"
+    params = (nama_final, kategori_final, harga_final, stok_final, id_produk)
 
     if database.execute_query(connection, query, params):
         print("Menu berhasil diupdate!")

@@ -1,3 +1,4 @@
+-- schema.sql
 -- phpMyAdmin SQL Dump
 -- version 5.2.0
 -- https://www.phpmyadmin.net/
@@ -72,7 +73,7 @@ CREATE TABLE `tb_pemesanan` (
   `id_transaksi` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `total_harga` int DEFAULT NULL,
   `tanggal_transaksi` date DEFAULT NULL,
-  `waktu_transaksi` timestamp NULL DEFAULT NULL,
+  `waktu_transaksi` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `id_karyawan` varchar(20) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

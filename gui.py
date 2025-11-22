@@ -1,3 +1,4 @@
+# gui.py
 import tkinter as tk
 from tkinter import messagebox, ttk
 import db_utils as db
@@ -192,8 +193,14 @@ class AngkringanApp:
 
         tk.Label(right_panel, text="Keranjang Belanja", font=('Segoe UI', 11, 'bold'), bg="#eeeeee").pack(fill="x", ipady=5)
 
-        keranjang_listbox = tk.Listbox(right_panel, font=('Segoe UI', 11), height=15)
-        keranjang_listbox.pack(fill="both", expand=True, padx=5, pady=5)
+        # Menggunakan Treeview untuk tampilan keranjang yang lebih baik
+        cols = ("Produk", "Jumlah", "Subtotal")
+        keranjang_tree = ttk.Treeview(right_panel, columns=cols, show="headings", height=15)
+        for col in cols:
+            keranjang_tree.heading(col, text=col)
+            keranjang_tree.column(col, anchor='center')
+        keranjang_tree.column("Subtotal", anchor='e')
+        keranjang_tree.pack(fill="both", expand=True, padx=5, pady=5)
 
         total_label = tk.Label(right_panel, text="Total: Rp0", font=('Segoe UI', 14, 'bold'), bg="#ffffff", fg="#4caf50")
         total_label.pack(pady=10)
@@ -206,9 +213,9 @@ class AngkringanApp:
 
             total = 0
             for item in keranjang:
-                keranjang_tree.insert("", tk.END, values=(item['nama_produk'], item['jumlah'], f"Rp {item['subtotal']:,-}"))
+                keranjang_tree.insert("", tk.END, values=(item['nama_produk'], item['jumlah'], f"Rp {item['subtotal']:,}"))
                 total += item['subtotal']
-            total_label.config(text=f"Total: Rp{total}")
+            total_label.config(text=f"Total: Rp{total:,}")
             return total
 
         def tambah_ke_keranjang():
@@ -253,11 +260,11 @@ class AngkringanApp:
         tk.Button(left_panel, text="Tambah ke Keranjang", bg="#2196f3", fg="white", font=('Segoe UI', 11), command=tambah_ke_keranjang).pack(fill="x", pady=10)
 
         def hapus_dari_keranjang():
-            selected = keranjang_listbox.curselection()
+            selected = keranjang_tree.selection()
             if not selected:
                 messagebox.showerror("Error", "Pilih item yang akan dihapus!")
                 return
-            idx = selected[0]
+            idx = keranjang_tree.index(selected[0])
             del keranjang[idx]
             update_keranjang_list()
 
@@ -273,92 +280,161 @@ class AngkringanApp:
 
             payment_win = tk.Toplevel(self.root)
             payment_win.title("Pembayaran")
-            payment_win.geometry("400x450")
+            payment_win.geometry("400x500")
+            payment_win.resizable(False, False)
 
             tk.Label(payment_win, text="Pembayaran", font=("Segoe UI", 18, "bold")).pack(pady=(20, 10))
-            tk.Label(payment_win, text=f"Total Tagihan: Rp{total}", font=("Segoe UI", 14, "bold"), fg="#ff5722").pack(pady=10)
+            tk.Label(payment_win, text=f"Total Tagihan: Rp{total:,}", font=("Segoe UI", 14, "bold"), fg="#ff5722").pack(pady=10)
 
-            tk.Label(payment_win, text="Nominal Bayar (Rp):", font=("Segoe UI", 11)).pack(pady=(10,0))
+            # Metode Pembayaran
+            payment_frame = tk.Frame(payment_win)
+            payment_frame.pack(pady=20)
+            
+            payment_method = tk.StringVar(value="cash")
+            tk.Radiobutton(payment_frame, text="Cash", variable=payment_method, 
+                          value="cash", font=('Segoe UI', 11)).pack(anchor="w")
+            tk.Radiobutton(payment_frame, text="Cashless (QRIS)", variable=payment_method, 
+                          value="cashless", font=('Segoe UI', 11)).pack(anchor="w")
+
+            # Input Pembayaran
+            payment_input_frame = tk.Frame(payment_win)
+            payment_input_frame.pack(pady=10, fill="x", padx=20)
+            
+            nominal_label = tk.Label(payment_input_frame, text="Nominal Bayar (Rp):", 
+                                   font=("Segoe UI", 11))
+            nominal_label.pack(anchor="w")
+            
             nominal_var = tk.IntVar()
-            nominal_entry = tk.Entry(payment_win, textvariable=nominal_var, font=('Segoe UI', 14), justify='center')
-            nominal_entry.pack(pady=5)
+            nominal_entry = tk.Entry(payment_input_frame, textvariable=nominal_var, 
+                                    font=('Segoe UI', 14), justify='center')
+            nominal_entry.pack(fill="x", pady=5)
             nominal_entry.focus_set()
+
+            # Virtual Account untuk Cashless
+            va_frame = tk.Frame(payment_win)
+            va_frame.pack(pady=10, fill="x", padx=20)
+            
+            va_label = tk.Label(va_frame, text="Virtual Account:", font=("Segoe UI", 11))
+            va_label.pack(anchor="w")
+            
+            va_var = tk.StringVar(value="1234567890")
+            va_entry = tk.Entry(va_frame, textvariable=va_var, font=('Segoe UI', 11))
+            va_entry.pack(fill="x", pady=5)
+            
+            # Hide VA initially
+            def toggle_payment_method():
+                if payment_method.get() == "cash":
+                    nominal_label.pack(anchor="w")
+                    nominal_entry.pack(fill="x", pady=5)
+                    va_label.pack_forget()
+                    va_entry.pack_forget()
+                else:
+                    nominal_label.pack_forget()
+                    nominal_entry.pack_forget()
+                    va_label.pack(anchor="w")
+                    va_entry.pack(fill="x", pady=5)
+            
+            payment_method.trace('w', lambda *args: toggle_payment_method())
+            toggle_payment_method()  # Initial state
 
             def process_payment():
                 try:
-                    nominal = nominal_var.get()
+                    if payment_method.get() == "cash":
+                        nominal = nominal_var.get()
+                        if nominal < total:
+                            messagebox.showerror("Pembayaran Gagal", f"Uang Kurang Rp{total - nominal:,}", 
+                                               parent=payment_win)
+                        else:
+                            kembalian = nominal - total
+                            try:
+                                id_karyawan = 'K02'
+                                id_transaksi = db.save_transaksi(id_karyawan, keranjang, total, "Cash")
+                                
+                                msg = f"Pembayaran Sukses!\nKembalian: Rp{kembalian:,}" if kembalian > 0 else "Pembayaran Sukses! Uang Pas."
+                                messagebox.showinfo("Pembayaran Berhasil", msg, parent=payment_win)
+                                
+                                payment_win.destroy()
+                                self.create_main_menu()
+                            except Exception as e:
+                                 messagebox.showerror("Error Database", str(e), parent=payment_win)
+                    else:  # Cashless
+                        va = va_var.get()
+                        if not va:
+                            messagebox.showerror("Error", "Virtual Account harus diisi!", parent=payment_win)
+                            return
+                        
+                        # Simulasi pembayaran cashless
+                        confirm = messagebox.askyesno("Konfirmasi", 
+                                                     f"Apakah Anda yakin ingin membayar Rp{total:,} dengan Virtual Account {va}?", 
+                                                     parent=payment_win)
+                        if confirm:
+                            try:
+                                id_karyawan = 'K02'
+                                id_transaksi = db.save_transaksi(id_karyawan, keranjang, total, "Cashless", va)
+                                
+                                messagebox.showinfo("Pembayaran Berhasil", 
+                                                  f"Pembayaran dengan Virtual Account {va} berhasil!", 
+                                                  parent=payment_win)
+                                
+                                payment_win.destroy()
+                                self.create_main_menu()
+                            except Exception as e:
+                                 messagebox.showerror("Error Database", str(e), parent=payment_win)
                 except:
                     messagebox.showerror("Error", "Input tidak valid!", parent=payment_win)
-                    return
-
-                if nominal < total:
-                    messagebox.showerror("Pembayaran Gagal", f"Uang Kurang Rp{total - nominal}", parent=payment_win)
-                else:
-                    kembalian = nominal - total
-                    try:
-                        id_karyawan = 'K02'
-                        id_transaksi = db.save_transaksi(id_karyawan, keranjang, total)
-                        self.save_receipt_to_file(keranjang, total, nominal, kembalian, id_transaksi)
-
-                        msg = f"Pembayaran Sukses!\nKembalian: Rp{kembalian}" if kembalian > 0 else "Pembayaran Sukses! Uang Pas."
-                        messagebox.showinfo("Pembayaran Berhasil", msg, parent=payment_win)
-
-                        payment_win.destroy()
-                        self.create_main_menu()
-                    except Exception as e:
-                         messagebox.showerror("Error Database", str(e), parent=payment_win)
 
             btn_frame = tk.Frame(payment_win)
             btn_frame.pack(pady=30)
-            tk.Button(btn_frame, text="Bayar", font=('Segoe UI', 12, 'bold'), bg="#4caf50", fg="white", width=12, command=process_payment).pack(side='left', padx=10)
-            tk.Button(btn_frame, text="Batal", font=('Segoe UI', 12), bg="#f44336", fg="white", width=12, command=payment_win.destroy).pack(side='left', padx=10)
+            tk.Button(btn_frame, text="Bayar", font=('Segoe UI', 12, 'bold'), bg="#4caf50", 
+                     fg="white", width=12, command=process_payment).pack(side='left', padx=10)
+            tk.Button(btn_frame, text="Batal", font=('Segoe UI', 12), bg="#f44336", 
+                     fg="white", width=12, command=payment_win.destroy).pack(side='left', padx=10)
 
         # --- Footer Buttons ---
         tk.Button(footer, text="Kembali ke Menu", font=('Segoe UI', 11), bg="#607d8b", fg="white", width=20, command=self.create_main_menu).pack(side="left", padx=20, pady=10)
         tk.Button(footer, text="Checkout", font=('Segoe UI', 11, 'bold'), bg="#4caf50", fg="white", width=20, command=open_payment_popup).pack(side="right", padx=20, pady=10)
 
-    def save_receipt_to_file(self, keranjang, total, bayar, kembalian, id_transaksi):
-        filename = f"struk_{id_transaksi}.txt"
+    def generate_product_id(self):
+        """Generate ID produk otomatis dengan format PXXX"""
         try:
-            with open(filename, "w") as f:
-                f.write("========== ANGKRINGAN POS ==========\n")
-                f.write(f"ID Transaksi: {id_transaksi}\n")
-                f.write(f"Tanggal     : {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
-                f.write("====================================\n")
-                for item in keranjang:
-                    f.write(f"{item['nama_produk']:<20} x{item['jumlah']:<3} {item['subtotal']:>8}\n")
-                f.write("====================================\n")
-                f.write(f"Total       : Rp {total}\n")
-                f.write(f"Tunai       : Rp {bayar}\n")
-                f.write(f"Kembali     : Rp {kembalian}\n")
-                f.write("====================================\n")
-                f.write("      Terima Kasih Kunjungannya     \n")
-                f.write("====================================\n")
-        except Exception as e:
-            messagebox.showwarning("Warning", f"Gagal menyimpan struk: {e}")
+            products = db.get_all_produk()
+            if not products:
+                return "P001"
+            
+            # Ambil ID produk terakhir
+            last_id = max(p['id_produk'] for p in products)
+            # Ekstrak angka dari ID
+            num = int(last_id[1:]) + 1
+            return f"P{num:03d}"
+        except:
+            return "P001"
 
     def show_menu_list(self):
         header, content, footer = self.create_base_layout("Daftar Menu")
 
-        listbox = tk.Listbox(content, font=('Segoe UI', 12), width=50, height=15)
-        listbox.pack(pady=20, padx=20, fill="both", expand=True)
-
         try:
             menus = db.get_all_produk()
-            cols = ("ID", "Nama Produk", "Harga", "Stok")
-            tree = ttk.Treeview(container, columns=cols, show="headings")
+            cols = ("ID", "Nama Produk", "Kategori", "Harga", "Stok")
+            tree = ttk.Treeview(content, columns=cols, show="headings")  # Mengubah 'container' menjadi 'content'
+            
             for col in cols:
                 tree.heading(col, text=col)
-
+                tree.column(col, anchor='center')
+            
             tree.column("Harga", anchor='e')
             tree.column("Stok", anchor='center')
 
             for menu in menus:
-                listbox.insert(tk.END, f"{menu['id_produk']} - {menu['nama_produk']} | Rp{menu['harga']} | Stok: {menu['stok']}")
+                tree.insert("", tk.END, values=(menu['id_produk'], menu['nama_produk'], 
+                                              menu['kategori_produk'], menu['harga'], menu['stok']))
+            
+            tree.pack(fill="both", expand=True, padx=20, pady=20)
         except Exception as e:
-            listbox.insert(tk.END, f"Error: {e}")
+            error_label = tk.Label(content, text=f"Error: {e}", font=('Segoe UI', 12))
+            error_label.pack(pady=20)
 
-        tk.Button(footer, text="Kembali", font=('Segoe UI', 11), bg="#607d8b", fg="white", width=20, command=self.create_main_menu).pack(pady=10)
+        tk.Button(footer, text="Kembali", font=('Segoe UI', 11), bg="#607d8b", fg="white", 
+                  width=20, command=self.create_main_menu).pack(pady=10)
 
     def add_menu_screen(self):
         header, content, footer = self.create_base_layout("Tambah Produk")
@@ -366,14 +442,20 @@ class AngkringanApp:
         form_frame = tk.Frame(content, bg="#ffffff")
         form_frame.pack(pady=20)
 
-        self.id_var = tk.StringVar()
+        # Generate ID otomatis
+        auto_id = self.generate_product_id()
+        
+        self.id_var = tk.StringVar(value=auto_id)
         self.nama_var = tk.StringVar()
         self.kategori_var = tk.StringVar()
         self.harga_var = tk.IntVar()
         self.stok_var = tk.IntVar()
 
+        # ID Produk menjadi read-only
+        tk.Label(form_frame, text="ID Produk", font=('Segoe UI', 11, 'bold'), bg="#ffffff").pack(anchor='w', pady=(10, 0))
+        tk.Entry(form_frame, textvariable=self.id_var, font=('Segoe UI', 11), width=40, state="readonly").pack(pady=(5, 5))
+        
         entries = [
-            ("ID Produk", self.id_var),
             ("Nama Produk", self.nama_var),
             ("Kategori", self.kategori_var),
             ("Harga", self.harga_var),
